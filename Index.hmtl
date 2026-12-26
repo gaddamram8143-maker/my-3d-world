@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Ancient Indian Temple - 3D Scene</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #1a120b; font-family: system-ui, -apple-system, sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #hud {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(24, 15, 10, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 200, 120, 0.25);
+      border-radius: 20px;
+      z-index: 10;
+      max-width: 94vw;
+    }
+    button {
+      background: rgba(255, 210, 150, 0.14);
+      color: #ffebd2;
+      border: 1px solid rgba(255, 200, 120, 0.35);
+      border-radius: 12px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    button:active { transform: scale(0.95); }
+    button.active {
+      background: #d97706;
+      color: #fff;
+      border-color: #fbbf24;
+    }
+    #title {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      color: #ffe8c2;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <div id="title">Sri Surya Mandir</div>
+  <div id="hud">
+    <button id="playPauseBtn" class="active">Pause</button>
+    <button id="camOrbitBtn" class="active">Orbit</button>
+    <button id="camFrontBtn">Front</button>
+    <button id="camSpireBtn">Spire</button>
+    <button id="camFreeBtn">Free</button>
+    <button id="timeBtn">Golden Hour</button>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xe8b47c, 0.0065);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 400);
+    camera.position.set(28, 16, 38);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.minDistance = 10;
+    controls.maxDistance = 85;
+    controls.target.set(0, 8, 0);
+    controls.enabled = false;
+
+    function createStoneTexture(baseHex, darkHex, linesX = 6, linesY = 8) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 9000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,235,205,0.08)' : 'rgba(50,25,10,0.12)';
+        const s = Math.random() * 4 + 1;
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, s, s);
+      }
+      ctx.strokeStyle = darkHex;
+      ctx.lineWidth = 3;
+      const rh = 512 / linesY;
+      for (let y = 0; y < linesY; y++) {
+        const py = y * rh;
+        ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(512, py); ctx.stroke();
+        const offset = (y % 2) * (512 / (linesX * 2));
+        for (let x = 0; x <= linesX; x++) {
+          const px = (x * (512 / linesX) + offset) % 512;
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py + rh); ctx.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createGroundTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#8b6f47';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 12000; i++) {
+        ctx.fillStyle = Math.random() > 0.45 ? 'rgba(110,92,58,0.25)' : 'rgba(78,94,48,0.2)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 4, 4);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(16, 16);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const sandstoneTex = createStoneTexture('#c68f59', 'rgba(84,48,22,0.55)', 6, 8);
+    const darkStoneTex = createStoneTexture('#8d5d36', 'rgba(52,28,12,0.65)', 4, 6);
+    const carvingTex = createStoneTexture('#b57c47', 'rgba(65,34,14,0.7)', 10, 10);
+
+    const sandstoneMat = new THREE.MeshStandardMaterial({ map: sandstoneTex, roughness: 0.88, metalness: 0.04 });
+    const darkStoneMat = new THREE.MeshStandardMaterial({ map: darkStoneTex, roughness: 0.9, metalness: 0.05 });
+    const carvingMat = new THREE.MeshStandardMaterial({ map: carvingTex, roughness: 0.85, metalness: 0.06 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b241, roughness: 0.25, metalness: 0.88 });
+    const sanctumDarkMat = new THREE.MeshStandardMaterial({ color: 0x1a0e07, roughness: 1 });
+    const marigoldMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.7 });
+
+    // Sky dome
+    const skyGeo = new THREE.SphereGeometry(220, 32, 20);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        topColor: { value: new THREE.Color(0x2a548a) },
+        horizonColor: { value: new THREE.Color(0xf2b574) },
+        bottomColor: { value: new THREE.Color(0xc98a55) }
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 horizonColor;
+        uniform vec3 bottomColor;
+        varying vec3 vWorldPos;
+        void main() {
+          float h = normalize(vWorldPos).y;
+          vec3 col = h >= 0.0 ? mix(horizonColor, topColor, pow(h, 0.55)) : mix(horizonColor, bottomColor, pow(-h, 0.5));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    const sky = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(sky);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0xffe7c2, 0x6b4b2a, 0.65);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffd296, 2.4);
+    sunLight.position.set(42, 34, 30);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 140;
+    const sc = 36;
+    sunLight.shadow.camera.left = -sc;
+    sunLight.shadow.camera.right = sc;
+    sunLight.shadow.camera.top = sc;
+    sunLight.shadow.camera.bottom = -sc;
+    sunLight.shadow.bias = -0.0006;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight(0x9ec0f0, 0.4);
+    fillLight.position.set(-30, 18,
+    
